@@ -1,14 +1,11 @@
 ---
 title: "What should you Choose — FDs or Debt Funds?"
 date: "2025-05-16"
-source: "https://medium.com/@hprithvikrishna/what-should-you-choose-fds-or-debt-funds-f408ebb73f7f"
 ---
 
 # What should you Choose — FDs or Debt Funds?
 
 > In this post, we look at Fixed Deposits and Debt funds, compare their characteristics, and point out considerations for investors in making…
-
-*Originally published on [Medium](https://medium.com/@hprithvikrishna/what-should-you-choose-fds-or-debt-funds-f408ebb73f7f)*
 
 ---
 

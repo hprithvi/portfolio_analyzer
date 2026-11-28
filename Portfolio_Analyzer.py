@@ -40,18 +40,18 @@ st.markdown("""
     <style>
     .main-header {
         font-size: 2.5rem;
-        color: #f3f6fa;
+        color: inherit;
         text-align: center;
         margin-bottom: 2rem;
     }
     .sub-header {
         font-size: 1.5rem;
-        color: #ffa657;
+        color: inherit;
         margin-top: 2rem;
         margin-bottom: 1rem;
     }
     .metric-card {
-        background-color: rgba(255, 255, 255, 0.05);
+        background-color: rgba(128, 128, 128, 0.08);
         border: 1px solid rgba(52, 168, 83, 0.2);
         padding: 1rem;
         border-radius: 0.5rem;
@@ -1348,7 +1348,7 @@ def main():
     # Footer
     st.markdown("---")
     st.markdown("""
-    <div style='text-align: center; color: #a3afbd; padding: 20px;'>
+    <div style='text-align: center; opacity: 0.8; padding: 20px;'>
         <p>Made with ❤️ using Streamlit |
         <a href='https://github.com' target='_blank'>GitHub</a> |
         <a href='https://docs.streamlit.io' target='_blank'>Documentation</a></p>

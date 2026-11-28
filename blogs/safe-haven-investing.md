@@ -1,14 +1,11 @@
 ---
 title: "Safe Haven Investing"
 date: "2022-08-29"
-source: "https://medium.com/@hprithvikrishna/safe-haven-investing-f0d08bfe6ee5"
 ---
 
 # Safe Haven Investing
 
 > This is a summary of what I am taking away from “Safe Haven” by Mark Spitznagel. I have always been a fan of Nassim Taleb and his BS…
-
-*Originally published on [Medium](https://medium.com/@hprithvikrishna/safe-haven-investing-f0d08bfe6ee5)*
 
 ---
 

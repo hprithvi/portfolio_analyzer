@@ -1,14 +1,11 @@
 ---
 title: "Digital Gold — A door to democratizing investing that’s slightly a-jar"
 date: "2025-01-31"
-source: "https://medium.com/@hprithvikrishna/digital-gold-a-door-to-democratizing-investing-thats-slightly-a-jar-f4421d2d791b"
 ---
 
 # Digital Gold — A door to democratizing investing that’s slightly a-jar
 
 > People might actually not know that the cost of investing in digital gold could be 7%!
-
-*Originally published on [Medium](https://medium.com/@hprithvikrishna/digital-gold-a-door-to-democratizing-investing-thats-slightly-a-jar-f4421d2d791b)*
 
 ---
 
