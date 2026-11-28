@@ -12,7 +12,7 @@ st-files-connection
 datetime
 yfinance
 sqlalchemy>=2.0.36
-psycopg2-binary>=2.9.10
+psycopg[binary]>=3.1
 python-dotenv==1.0.0
 fpdf2==2.8.1
 kaleido==0.2.1
