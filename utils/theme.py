@@ -25,10 +25,31 @@ def apply_theme():
     .stApp {
         background-image:
             radial-gradient(ellipse at 20% 50%, rgba(40, 110, 200, 0.07) 0%, transparent 50%),
-            radial-gradient(ellipse at 80% 20%, rgba(46, 158, 82, 0.07) 0%, transparent 40%),
-            url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg opacity='0.05' fill='%2334a853'%3E%3Cellipse cx='60' cy='30' rx='8' ry='12'/%3E%3Cellipse cx='60' cy='45' rx='13' ry='8'/%3E%3Cellipse cx='60' cy='58' rx='17' ry='8'/%3E%3Cellipse cx='60' cy='71' rx='20' ry='8'/%3E%3Cellipse cx='60' cy='84' rx='16' ry='7'/%3E%3Crect x='57' y='88' width='6' height='14' rx='2'/%3E%3C/g%3E%3C/svg%3E");
-        background-size: auto, auto, 120px 120px;
+            radial-gradient(ellipse at 80% 20%, rgba(46, 158, 82, 0.07) 0%, transparent 40%);
         font-family: var(--pa-font);
+        isolation: isolate;  /* lets the ::before pattern sit above the bg, below content */
+    }
+
+    /* Conifer pattern. It's a mask filled with a mix of the theme's text colour
+       and green: dark green on the light theme, soft light green on the dark one. */
+    .stApp::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        background-color: #2e7d46;
+        background-color: color-mix(in srgb, currentColor 45%, #2e7d46);
+        opacity: 0.09;
+        -webkit-mask-image: var(--pa-conifer);
+        mask-image: var(--pa-conifer);
+        -webkit-mask-size: 120px 120px;
+        mask-size: 120px 120px;
+        -webkit-mask-repeat: repeat;
+        mask-repeat: repeat;
+    }
+    :root {
+        --pa-conifer: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='%23000'%3E%3Cellipse cx='60' cy='30' rx='8' ry='12'/%3E%3Cellipse cx='60' cy='45' rx='13' ry='8'/%3E%3Cellipse cx='60' cy='58' rx='17' ry='8'/%3E%3Cellipse cx='60' cy='71' rx='20' ry='8'/%3E%3Cellipse cx='60' cy='84' rx='16' ry='7'/%3E%3Crect x='57' y='88' width='6' height='14' rx='2'/%3E%3C/g%3E%3C/svg%3E");
     }
 
     .main .block-container {
