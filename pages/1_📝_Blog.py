@@ -4,20 +4,58 @@ from pathlib import Path
 import sys
 
 sys.path.append(str(Path(__file__).resolve().parent.parent))
-from utils.theme import apply_theme
+from utils.theme import apply_theme, apply_reading_typography
 
 st.set_page_config(page_title="Blog", page_icon="📝", layout="wide")
 apply_theme()
 
 BLOGS_DIR = Path(__file__).resolve().parent.parent / "blogs"
 
+YAML_FRONT_MATTER = re.compile(r'\A---\s*\n(.*?)\n---\s*\n', re.DOTALL)
+COMMENT_META = re.compile(r'<!--\s*(\w+):\s*(.+?)\s*-->\n?')
+# Exported posts repeat the title/summary, then separate the real body with "---\n\n---".
+EXPORT_SEPARATOR = re.compile(r'\n---\s*\n\s*\n---\s*\n')
+
+
+def _clean(value):
+    value = value.strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+        value = value[1:-1]
+    return " ".join(value.split())  # collapse multi-line titles
+
 
 def parse_front_matter(content):
-    """Extract metadata from <!-- key: value --> comments at the top of a Markdown file."""
+    """Return (metadata, body). Supports YAML front matter and <!-- key: value --> comments."""
     metadata = {}
-    for match in re.finditer(r'<!--\s*(\w+):\s*(.+?)\s*-->', content):
-        metadata[match.group(1)] = match.group(2)
-    return metadata
+    body = content
+
+    m = YAML_FRONT_MATTER.match(content)
+    if m:
+        body = content[m.end():]
+        # Split on lines that start a new "key:" so quoted values may span lines.
+        for key, value in re.findall(r'^(\w+):(.*?)(?=^\w+:|\Z)', m.group(1), re.MULTILINE | re.DOTALL):
+            metadata[key] = _clean(value)
+
+    for key, value in COMMENT_META.findall(body):
+        metadata.setdefault(key, _clean(value))
+    body = COMMENT_META.sub('', body)
+
+    return metadata, body.strip()
+
+
+def extract_summary(body):
+    """Use the first blockquote line as a summary if none is given."""
+    m = re.search(r'^>\s*(.+)$', body, re.MULTILINE)
+    return m.group(1).strip() if m else ""
+
+
+def strip_export_header(body):
+    """Drop the duplicated title/summary block that precedes the real body in exported posts."""
+    parts = EXPORT_SEPARATOR.split(body, maxsplit=1)
+    if len(parts) != 2:
+        return body
+    # The title is already rendered above, so drop a repeated leading heading.
+    return re.sub(r'\A#{1,6}\s.*\n+', '', parts[1].strip())
 
 
 def load_posts():
@@ -27,13 +65,14 @@ def load_posts():
         return posts
     for md_file in BLOGS_DIR.glob("*.md"):
         content = md_file.read_text(encoding="utf-8")
-        meta = parse_front_matter(content)
+        meta, body = parse_front_matter(content)
         posts.append({
             "filename": md_file.name,
             "title": meta.get("title", md_file.stem.replace("-", " ").title()),
             "date": meta.get("date", ""),
-            "summary": meta.get("summary", ""),
-            "content": content,
+            "source": meta.get("source", ""),
+            "summary": meta.get("summary") or extract_summary(body),
+            "body": body,
         })
     posts.sort(key=lambda p: p["date"], reverse=True)
     return posts
@@ -69,15 +108,20 @@ def show_post(posts, filename):
         st.error("Post not found.")
         return
 
+    apply_reading_typography()
+
     if st.button("← Back to all posts"):
         st.session_state.selected_post = None
         st.rerun()
 
-    st.markdown("---")
+    st.title(post["title"])
+    byline = [post["date"]] if post["date"] else []
+    if post["source"]:
+        byline.append(f"[Originally published on Medium]({post['source']})")
+    if byline:
+        st.caption(" · ".join(byline))
 
-    # Strip front-matter comments before rendering
-    body = re.sub(r'<!--\s*\w+:\s*.+?\s*-->\n?', '', post["content"]).strip()
-    st.markdown(body, unsafe_allow_html=True)
+    st.markdown(strip_export_header(post["body"]))
 
 
 def main():
