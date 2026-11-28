@@ -3,14 +3,11 @@ title: "Asset Classes
 Deep dive into each asset class — Equity focused Returns
 Correlations"
 date: "2025-03-07"
-source: "https://medium.com/@hprithvikrishna/asset-classes-deep-dive-into-each-asset-class-equity-focused-returns-correlations-86cd4e78304d"
 ---
 
 # Asset Classes
 Deep dive into each asset class — Equity focused Returns
 Correlations
-
-*Originally published on [Medium](https://medium.com/@hprithvikrishna/asset-classes-deep-dive-into-each-asset-class-equity-focused-returns-correlations-86cd4e78304d)*
 
 ---
 

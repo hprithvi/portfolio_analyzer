@@ -70,7 +70,6 @@ def load_posts():
             "filename": md_file.name,
             "title": meta.get("title", md_file.stem.replace("-", " ").title()),
             "date": meta.get("date", ""),
-            "source": meta.get("source", ""),
             "summary": meta.get("summary") or extract_summary(body),
             "body": body,
         })
@@ -115,11 +114,8 @@ def show_post(posts, filename):
         st.rerun()
 
     st.title(post["title"])
-    byline = [post["date"]] if post["date"] else []
-    if post["source"]:
-        byline.append(f"[Originally published on Medium]({post['source']})")
-    if byline:
-        st.caption(" · ".join(byline))
+    if post["date"]:
+        st.caption(post["date"])
 
     st.markdown(strip_export_header(post["body"]))
 
