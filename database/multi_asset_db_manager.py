@@ -6,7 +6,7 @@ from database.db_manager import DatabaseManager
 import pandas as pd
 from datetime import datetime
 from sqlalchemy import text, inspect
-from psycopg2.extras import execute_values
+from psycopg.extras import execute_values
 
 class MultiAssetDBManager(DatabaseManager):
     """Extended database manager for multi-asset support"""
