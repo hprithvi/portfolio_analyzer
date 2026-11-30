@@ -6,7 +6,6 @@ from database.db_manager import DatabaseManager
 import pandas as pd
 from datetime import datetime
 from sqlalchemy import text, inspect
-from psycopg.extras import execute_values
 
 class MultiAssetDBManager(DatabaseManager):
     """Extended database manager for multi-asset support"""
@@ -223,7 +222,7 @@ class MultiAssetDBManager(DatabaseManager):
     # ==========================================
 
     def insert_price_history_bulk(self, price_df, chunk_size=5000, max_retries=3):
-        """Insert bulk price history using execute_values for speed."""
+        """Insert bulk price history using batched executemany (psycopg 3 pipelines these)."""
         if price_df is None or price_df.empty:
             return 0
 
@@ -245,14 +244,14 @@ class MultiAssetDBManager(DatabaseManager):
 
         cols = ['isin', 'date', 'open_price', 'high_price', 'low_price',
                 'close_price', 'volume', 'value', 'trades']
-        # Convert to list of tuples for execute_values
+        # Convert to list of tuples for executemany
         tuples = list(price_df[cols].itertuples(index=False, name=None))
 
         engine = self.get_engine()
         sql = """
             INSERT INTO price_history (isin, date, open_price, high_price, low_price,
                                        close_price, volume, value, trades)
-            VALUES %s
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
             ON CONFLICT (isin, date) DO NOTHING
         """
 
@@ -263,7 +262,7 @@ class MultiAssetDBManager(DatabaseManager):
                 inserted = 0
                 for i in range(0, len(tuples), chunk_size):
                     chunk = tuples[i:i+chunk_size]
-                    execute_values(cursor, sql, chunk, page_size=chunk_size)
+                    cursor.executemany(sql, chunk)
                     inserted += len(chunk)
                 raw_conn.commit()
                 return inserted
@@ -420,10 +419,9 @@ class MultiAssetDBManager(DatabaseManager):
             ))
             conn.commit()
 
-        sql = """
-            INSERT INTO index_price_history (symbol, date, open_price, high_price, low_price,
-                                              close_price, volume)
-            VALUES %s
+        sql = f"""
+            INSERT INTO index_price_history ({', '.join(available)})
+            VALUES ({', '.join(['%s'] * len(available))})
             ON CONFLICT (symbol, date) DO NOTHING
         """
 
@@ -433,7 +431,7 @@ class MultiAssetDBManager(DatabaseManager):
             inserted = 0
             for i in range(0, len(tuples), chunk_size):
                 chunk = tuples[i:i+chunk_size]
-                execute_values(cursor, sql, chunk, page_size=chunk_size)
+                cursor.executemany(sql, chunk)
                 inserted += len(chunk)
             raw_conn.commit()
             return inserted
