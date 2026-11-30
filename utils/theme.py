@@ -149,6 +149,24 @@ def apply_theme():
 
     [data-testid="stNumberInput"] input { font-family: var(--pa-mono); }
 
+    /* Blog: post titles are links but should read as headings */
+    h3.blog-title { margin: 0.25rem 0 0.1rem; border: none; }
+    h3.blog-title a, h3.blog-title a:visited {
+        color: inherit !important;
+        text-decoration: none;
+    }
+    h3.blog-title a:hover {
+        color: var(--pa-accent) !important;
+        text-decoration: underline;
+        text-underline-offset: 4px;
+    }
+    a.blog-back {
+        color: var(--pa-accent) !important;
+        text-decoration: none;
+        font-weight: 500;
+    }
+    a.blog-back:hover { text-decoration: underline; }
+
     .positive { color: #2e9e52; }
     .negative { color: #d93a2b; }
     </style>
@@ -167,5 +185,10 @@ def apply_reading_typography():
     }
     [data-testid="stMarkdownContainer"] p { margin-bottom: 1.1rem; }
     .main .block-container { max-width: 820px; }
+
+    /* Plain reading background: drop the conifer pattern and gradients so only
+       the theme's own light/dark background colour shows. */
+    .stApp { background-image: none !important; }
+    .stApp::before { display: none !important; }
     </style>
     """, unsafe_allow_html=True)

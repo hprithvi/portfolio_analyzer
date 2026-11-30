@@ -1,5 +1,7 @@
 import streamlit as st
 import re
+import html
+from urllib.parse import quote
 from pathlib import Path
 import sys
 
@@ -67,7 +69,7 @@ def load_posts():
         content = md_file.read_text(encoding="utf-8")
         meta, body = parse_front_matter(content)
         posts.append({
-            "filename": md_file.name,
+            "slug": md_file.stem,
             "title": meta.get("title", md_file.stem.replace("-", " ").title()),
             "date": meta.get("date", ""),
             "summary": meta.get("summary") or extract_summary(body),
@@ -78,7 +80,7 @@ def load_posts():
 
 
 def show_listing(posts):
-    """Render the blog listing view with cards for each post."""
+    """Render the blog listing view; each title links to its post."""
     st.title("📝 Blog")
     st.markdown("Thoughts on investing, portfolio strategy, and market analysis.")
     st.markdown("---")
@@ -89,29 +91,23 @@ def show_listing(posts):
 
     for post in posts:
         with st.container():
-            st.subheader(post["title"])
+            href = f"?post={quote(post['slug'])}"
+            st.markdown(
+                f'<h3 class="blog-title"><a href="{href}" target="_self">{html.escape(post["title"])}</a></h3>',
+                unsafe_allow_html=True,
+            )
             if post["date"]:
                 st.caption(post["date"])
             if post["summary"]:
                 st.markdown(post["summary"])
-            if st.button("Read →", key=f"read_{post['filename']}"):
-                st.session_state.selected_post = post["filename"]
-                st.rerun()
             st.markdown("---")
 
 
-def show_post(posts, filename):
-    """Render a single blog post."""
-    post = next((p for p in posts if p["filename"] == filename), None)
-    if post is None:
-        st.error("Post not found.")
-        return
-
+def show_post(post):
+    """Render a single blog post on a plain background."""
     apply_reading_typography()
 
-    if st.button("← Back to all posts"):
-        st.session_state.selected_post = None
-        st.rerun()
+    st.markdown('<a class="blog-back" href="?" target="_self">← Back to all posts</a>', unsafe_allow_html=True)
 
     st.title(post["title"])
     if post["date"]:
@@ -121,13 +117,16 @@ def show_post(posts, filename):
 
 
 def main():
-    if "selected_post" not in st.session_state:
-        st.session_state.selected_post = None
-
     posts = load_posts()
+    slug = st.query_params.get("post")
 
-    if st.session_state.selected_post:
-        show_post(posts, st.session_state.selected_post)
+    if slug:
+        post = next((p for p in posts if p["slug"] == slug), None)
+        if post:
+            show_post(post)
+        else:
+            st.error("Post not found.")
+            st.markdown('<a class="blog-back" href="?" target="_self">← Back to all posts</a>', unsafe_allow_html=True)
     else:
         show_listing(posts)
 
