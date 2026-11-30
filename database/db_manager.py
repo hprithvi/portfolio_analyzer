@@ -17,10 +17,22 @@ class DatabaseManager:
             db_type: 'sqlite' or 'postgresql'
         """
         self.db_type = db_type
-        self.db_url = db_url or self._get_db_url()
+        self.db_url = self._normalize_pg_url(db_url or self._get_db_url())
         self.engine = None
         self.init_database()
     
+    @staticmethod
+    def _normalize_pg_url(db_url):
+        """Point SQLAlchemy at the psycopg (v3) driver.
+
+        A bare postgres:// or postgresql:// URL makes SQLAlchemy load psycopg2,
+        which is no longer installed (requirements.txt uses psycopg[binary]).
+        """
+        for prefix in ('postgres://', 'postgresql://', 'postgresql+psycopg2://'):
+            if db_url.startswith(prefix):
+                return 'postgresql+psycopg://' + db_url[len(prefix):]
+        return db_url
+
     def _get_db_url(self):
         """Get database URL from environment or default"""
         if self.db_type == 'postgresql':
@@ -36,10 +48,6 @@ class DatabaseManager:
                 db_password = os.getenv('DB_PASSWORD', '')
                 
                 db_url = f"postgresql://{db_user}:{db_password}@{db_host}:{db_port}/{db_name}"
-            
-            # Fix for Heroku postgres URLs
-            if db_url.startswith('postgres://'):
-                db_url = db_url.replace('postgres://', 'postgresql://', 1)
             
             return db_url
         else:
