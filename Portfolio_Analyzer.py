@@ -65,7 +65,16 @@ st.markdown("""
 def get_db_manager(_version=2):
     import streamlit as st
 
-    db_url = st.secrets.get("DATABASE_URL") or os.getenv('DATABASE_URL')
+    # Streamlit Cloud provides st.secrets; locally the URL comes from .env.
+    # Newer Streamlit raises when no secrets.toml exists, so fall back to the environment.
+    try:
+        db_url = st.secrets.get("DATABASE_URL")
+    except Exception:
+        db_url = None
+    if not db_url:
+        from dotenv import load_dotenv
+        load_dotenv()
+        db_url = os.getenv('DATABASE_URL')
     return MultiAssetDBManager(db_url=db_url, db_type='postgresql')
 
 class MutualFundPortfolio:

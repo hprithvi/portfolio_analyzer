@@ -6,6 +6,9 @@ sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
 
 from database.multi_asset_db_manager import MultiAssetDBManager
 import os
+from dotenv import load_dotenv
+
+load_dotenv()  # reads DATABASE_URL from the repo's .env when present
 
 def test_supabase_connection():
     """Test connection to Supabase"""
