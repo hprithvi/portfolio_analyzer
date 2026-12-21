@@ -207,59 +207,76 @@ def update_etfs(db, fetcher):
     total_records = 0
     start_time = time.time()
 
-    for i, date in enumerate(date_range, 1):
-        date_str = date.strftime('%Y-%m-%d')
-        try:
-            bhav_df = fetcher.fetch_nse_bhav_copy(date)
+    # Two passes: the fetcher returns nothing both on holidays and on failed
+    # downloads, so days with no file are retried once with a fresh NSE session.
+    # Without this, a failed day would be skipped for good, because the next run
+    # starts after the latest date already loaded.
+    pending = list(date_range)
+    for attempt in (1, 2):
+        retry = []
+        for i, date in enumerate(pending, 1):
+            date_str = date.strftime('%Y-%m-%d')
+            try:
+                bhav_df = fetcher.fetch_nse_bhav_copy(date)
 
-            if bhav_df is None or (hasattr(bhav_df, 'empty') and bhav_df.empty):
-                continue
+                if bhav_df is None or (hasattr(bhav_df, 'empty') and bhav_df.empty):
+                    retry.append(date)  # holiday or failed download
+                    continue
 
-            bhav_df.columns = bhav_df.columns.str.strip()
+                bhav_df.columns = bhav_df.columns.str.strip()
 
-            rename_map = {old: BHAV_COLUMN_MAP[old]
-                          for old in bhav_df.columns if old in BHAV_COLUMN_MAP}
-            bhav_df = bhav_df.rename(columns=rename_map)
+                rename_map = {old: BHAV_COLUMN_MAP[old]
+                              for old in bhav_df.columns if old in BHAV_COLUMN_MAP}
+                bhav_df = bhav_df.rename(columns=rename_map)
 
-            # Filter to ETF symbols (instead of series filter)
-            if 'symbol' in bhav_df.columns:
-                bhav_df['symbol'] = bhav_df['symbol'].str.strip()
-                bhav_df = bhav_df[bhav_df['symbol'].isin(etf_symbols)]
-                bhav_df['isin'] = bhav_df['symbol'].map(symbol_to_isin)
-                bhav_df = bhav_df.dropna(subset=['isin'])
+                # Filter to ETF symbols (instead of series filter)
+                if 'symbol' in bhav_df.columns:
+                    bhav_df['symbol'] = bhav_df['symbol'].str.strip()
+                    bhav_df = bhav_df[bhav_df['symbol'].isin(etf_symbols)]
+                    bhav_df['isin'] = bhav_df['symbol'].map(symbol_to_isin)
+                    bhav_df = bhav_df.dropna(subset=['isin'])
 
-            if bhav_df.empty:
-                continue
+                if bhav_df.empty:
+                    continue
 
-            if 'date' in bhav_df.columns:
-                bhav_df['date'] = pd.to_datetime(bhav_df['date'], format='mixed', dayfirst=True)
-            else:
-                bhav_df['date'] = date
+                if 'date' in bhav_df.columns:
+                    bhav_df['date'] = pd.to_datetime(bhav_df['date'], format='mixed', dayfirst=True)
+                else:
+                    bhav_df['date'] = date
 
-            price_cols = ['isin', 'date', 'open_price', 'high_price', 'low_price',
-                          'close_price', 'volume', 'value', 'trades']
-            available = [c for c in price_cols if c in bhav_df.columns]
-            price_df = bhav_df[available].copy()
+                price_cols = ['isin', 'date', 'open_price', 'high_price', 'low_price',
+                              'close_price', 'volume', 'value', 'trades']
+                available = [c for c in price_cols if c in bhav_df.columns]
+                price_df = bhav_df[available].copy()
 
-            for col in ['open_price', 'high_price', 'low_price', 'close_price', 'volume', 'value', 'trades']:
-                if col in price_df.columns:
-                    price_df[col] = pd.to_numeric(price_df[col], errors='coerce')
+                for col in ['open_price', 'high_price', 'low_price', 'close_price', 'volume', 'value', 'trades']:
+                    if col in price_df.columns:
+                        price_df[col] = pd.to_numeric(price_df[col], errors='coerce')
 
-            inserted = db.insert_price_history_bulk(price_df)
-            total_records += inserted
-            success_count += 1
+                inserted = db.insert_price_history_bulk(price_df)
+                total_records += inserted
+                success_count += 1
 
-            if i % 10 == 0 or i == len(date_range):
-                elapsed = time.time() - start_time
-                logger.info(f"[{i}/{len(date_range)}] {date_str} | "
-                            f"{total_records:,} records | {elapsed/60:.1f} min")
+                if i % 10 == 0 or i == len(pending):
+                    elapsed = time.time() - start_time
+                    logger.info(f"[{i}/{len(pending)}] {date_str} | "
+                                f"{total_records:,} records | {elapsed/60:.1f} min")
 
-            time.sleep(1)
+                time.sleep(1)
 
-        except Exception as e:
-            error_count += 1
-            logger.warning(f"[{i}/{len(date_range)}] FAILED {date_str}: {e}")
-            time.sleep(2)
+            except Exception as e:
+                error_count += 1
+                retry.append(date)
+                logger.warning(f"[{i}/{len(pending)}] FAILED {date_str}: {e}")
+                time.sleep(2)
+        if not retry or attempt == 2:
+            if retry:
+                logger.info(f"No file after retry for {len(retry)} days (holidays or NSE gaps): "
+                            f"{', '.join(d.strftime('%Y-%m-%d') for d in retry[:20])}")
+            break
+        logger.info(f"Retrying {len(retry)} days with no file (holidays or failed downloads)")
+        fetcher = MultiAssetDataFetcher()
+        pending = retry
 
     elapsed = time.time() - start_time
     logger.info(f"ETF update complete: {success_count} days, {total_records:,} records, "
@@ -354,68 +371,84 @@ def update_stocks(db, fetcher):
     total_records = 0
     start_time = time.time()
 
-    for i, date in enumerate(date_range, 1):
-        date_str = date.strftime('%Y-%m-%d')
-        try:
-            bhav_df = fetcher.fetch_nse_bhav_copy(date)
+    # Two passes: the fetcher returns nothing both on holidays and on failed
+    # downloads, so days with no file are retried once with a fresh NSE session.
+    # Without this, a failed day would be skipped for good, because the next run
+    # starts after the latest date already loaded.
+    pending = list(date_range)
+    for attempt in (1, 2):
+        retry = []
+        for i, date in enumerate(pending, 1):
+            date_str = date.strftime('%Y-%m-%d')
+            try:
+                bhav_df = fetcher.fetch_nse_bhav_copy(date)
 
-            if bhav_df is None or (hasattr(bhav_df, 'empty') and bhav_df.empty):
-                # Likely a holiday
-                continue
+                if bhav_df is None or (hasattr(bhav_df, 'empty') and bhav_df.empty):
+                    retry.append(date)  # holiday or failed download
+                    continue
 
-            # Clean column names
-            bhav_df.columns = bhav_df.columns.str.strip()
+                # Clean column names
+                bhav_df.columns = bhav_df.columns.str.strip()
 
-            # Rename columns
-            rename_map = {old: BHAV_COLUMN_MAP[old]
-                          for old in bhav_df.columns if old in BHAV_COLUMN_MAP}
-            bhav_df = bhav_df.rename(columns=rename_map)
+                # Rename columns
+                rename_map = {old: BHAV_COLUMN_MAP[old]
+                              for old in bhav_df.columns if old in BHAV_COLUMN_MAP}
+                bhav_df = bhav_df.rename(columns=rename_map)
 
-            # Filter to EQ series
-            if 'series' in bhav_df.columns:
-                bhav_df = bhav_df[bhav_df['series'].str.strip() == 'EQ']
+                # Filter to EQ series
+                if 'series' in bhav_df.columns:
+                    bhav_df = bhav_df[bhav_df['series'].str.strip() == 'EQ']
 
-            # Map symbols to ISINs
-            if 'symbol' in bhav_df.columns:
-                bhav_df['symbol'] = bhav_df['symbol'].str.strip()
-                bhav_df['isin'] = bhav_df['symbol'].map(symbol_to_isin)
-                bhav_df = bhav_df.dropna(subset=['isin'])
+                # Map symbols to ISINs
+                if 'symbol' in bhav_df.columns:
+                    bhav_df['symbol'] = bhav_df['symbol'].str.strip()
+                    bhav_df['isin'] = bhav_df['symbol'].map(symbol_to_isin)
+                    bhav_df = bhav_df.dropna(subset=['isin'])
 
-            if bhav_df.empty:
-                continue
+                if bhav_df.empty:
+                    continue
 
-            # Parse date
-            if 'date' in bhav_df.columns:
-                bhav_df['date'] = pd.to_datetime(bhav_df['date'], format='mixed', dayfirst=True)
-            else:
-                bhav_df['date'] = date
+                # Parse date
+                if 'date' in bhav_df.columns:
+                    bhav_df['date'] = pd.to_datetime(bhav_df['date'], format='mixed', dayfirst=True)
+                else:
+                    bhav_df['date'] = date
 
-            # Select price columns
-            price_cols = ['isin', 'date', 'open_price', 'high_price', 'low_price',
-                          'close_price', 'volume', 'value', 'trades']
-            available = [c for c in price_cols if c in bhav_df.columns]
-            price_df = bhav_df[available].copy()
+                # Select price columns
+                price_cols = ['isin', 'date', 'open_price', 'high_price', 'low_price',
+                              'close_price', 'volume', 'value', 'trades']
+                available = [c for c in price_cols if c in bhav_df.columns]
+                price_df = bhav_df[available].copy()
 
-            # Convert numeric
-            for col in ['open_price', 'high_price', 'low_price', 'close_price', 'volume', 'value', 'trades']:
-                if col in price_df.columns:
-                    price_df[col] = pd.to_numeric(price_df[col], errors='coerce')
+                # Convert numeric
+                for col in ['open_price', 'high_price', 'low_price', 'close_price', 'volume', 'value', 'trades']:
+                    if col in price_df.columns:
+                        price_df[col] = pd.to_numeric(price_df[col], errors='coerce')
 
-            inserted = db.insert_price_history_bulk(price_df)
-            total_records += inserted
-            success_count += 1
+                inserted = db.insert_price_history_bulk(price_df)
+                total_records += inserted
+                success_count += 1
 
-            if i % 10 == 0 or i == len(date_range):
-                elapsed = time.time() - start_time
-                logger.info(f"[{i}/{len(date_range)}] {date_str} | "
-                            f"{total_records:,} records | {elapsed/60:.1f} min")
+                if i % 10 == 0 or i == len(pending):
+                    elapsed = time.time() - start_time
+                    logger.info(f"[{i}/{len(pending)}] {date_str} | "
+                                f"{total_records:,} records | {elapsed/60:.1f} min")
 
-            time.sleep(1)  # Rate limiting for NSE
+                time.sleep(1)  # Rate limiting for NSE
 
-        except Exception as e:
-            error_count += 1
-            logger.warning(f"[{i}/{len(date_range)}] FAILED {date_str}: {e}")
-            time.sleep(2)
+            except Exception as e:
+                error_count += 1
+                retry.append(date)
+                logger.warning(f"[{i}/{len(pending)}] FAILED {date_str}: {e}")
+                time.sleep(2)
+        if not retry or attempt == 2:
+            if retry:
+                logger.info(f"No file after retry for {len(retry)} days (holidays or NSE gaps): "
+                            f"{', '.join(d.strftime('%Y-%m-%d') for d in retry[:20])}")
+            break
+        logger.info(f"Retrying {len(retry)} days with no file (holidays or failed downloads)")
+        fetcher = MultiAssetDataFetcher()
+        pending = retry
 
     elapsed = time.time() - start_time
     logger.info(f"Stock update complete: {success_count} days, {total_records:,} records, "

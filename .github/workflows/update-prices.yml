@@ -6,9 +6,26 @@ on:
   workflow_dispatch:       # Allow manual trigger from GitHub UI
 
 jobs:
+  keep-alive:
+    # GitHub turns off scheduled workflows after 60 days without repository
+    # activity; that silently stopped this job in May 2026. Re-enabling it on
+    # each run resets that clock, with no commits needed.
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Keep this scheduled workflow enabled
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/update-prices.yml/enable"
+
   update-prices:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # A normal day takes a few minutes. The limit is high so a catch-up after a
+    # gap (about 2 seconds per NSE trading day) can finish in one run. If it is
+    # ever cut off, run the workflow again: it resumes from the last loaded date.
+    timeout-minutes: 150
 
     steps:
       - name: Checkout repository

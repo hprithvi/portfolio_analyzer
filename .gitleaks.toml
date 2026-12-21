@@ -1,0 +1,12 @@
+# Default gitleaks rules plus a rule for database URLs with an inline password,
+# which the default rules miss (that is how a Supabase password slipped in before).
+[extend]
+useDefault = true
+
+[[rules]]
+id = "db-url-with-password"
+description = "Database connection string with an inline password"
+regex = '''(?i)\b(?:postgres(?:ql)?(?:\+\w+)?|mysql|mongodb(?:\+srv)?|redis)://[^:/@\s"']+:([^@\s"'{}]{3,})@'''
+secretGroup = 1
+[rules.allowlist]
+regexes = ['''(?i)^(PASSWORD|REDACTED|\{?db_password\}?|\$\{?\w+\}?|\*+)$''']
