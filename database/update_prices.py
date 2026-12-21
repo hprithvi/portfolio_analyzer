@@ -52,15 +52,33 @@ def get_last_price_date(db, asset_type):
 
 
 def get_active_mf_schemes(db):
-    """Get all active mutual fund schemes with their ISIN and scheme_code."""
+    """Get all active mutual fund schemes with their ISIN, scheme_code and
+    the last date each one has a price for (NULL if it has none)."""
     engine = db.get_engine()
     query = text("""
-        SELECT mf.isin, mf.scheme_code, mf.scheme_name
+        SELECT mf.isin, mf.scheme_code, mf.scheme_name, last.last_date
         FROM mutual_funds mf
         JOIN assets a ON mf.isin = a.isin
+        LEFT JOIN (
+            SELECT isin, MAX(date) AS last_date
+            FROM price_history
+            GROUP BY isin
+        ) last ON last.isin = mf.isin
         WHERE a.is_active = TRUE
     """)
     return pd.read_sql_query(query, engine)
+
+
+def scheme_start_date(scheme_last_date, global_last_date):
+    """Date to fetch a scheme's NAVs from.
+
+    Each scheme catches up from its own last stored date, so a run that was
+    cut off part-way never leaves the schemes it missed behind for good.
+    A scheme with no stored prices starts after the newest date any fund has.
+    """
+    if scheme_last_date is None or pd.isna(scheme_last_date):
+        return global_last_date + timedelta(days=1)
+    return pd.Timestamp(scheme_last_date).date() + timedelta(days=1)
 
 
 def get_active_stocks(db):
@@ -84,19 +102,22 @@ def update_mutual_funds(db, fetcher, max_workers=10):
         logger.error("No existing MF price data found. Run populate_data.py first.")
         return
 
-    start_date = last_date + timedelta(days=1)
     today = datetime.now().date()
-
-    if start_date > today:
-        logger.info("MF prices are already up to date.")
-        return
-
-    logger.info(f"Fetching MF NAV from {start_date} to {today}")
 
     schemes = get_active_mf_schemes(db)
     logger.info(f"Active MF schemes: {len(schemes)}")
 
-    start_date_str = start_date.strftime('%Y-%m-%d')
+    schemes['start_date'] = [scheme_start_date(d, last_date) for d in schemes['last_date']]
+    schemes = schemes[schemes['start_date'] <= today]
+    if schemes.empty:
+        logger.info("MF prices are already up to date.")
+        return
+
+    behind = schemes[schemes['start_date'] <= last_date]
+    logger.info(f"Fetching MF NAV up to {today} for {len(schemes)} schemes "
+                f"({len(behind)} catching up from before {last_date}, "
+                f"earliest start {schemes['start_date'].min()})")
+
     success_count = 0
     error_count = 0
     skip_count = 0
@@ -105,6 +126,7 @@ def update_mutual_funds(db, fetcher, max_workers=10):
     def process_scheme(row):
         scheme_code = str(row['scheme_code'])
         isin = row['isin']
+        start_date_str = row['start_date'].strftime('%Y-%m-%d')
         try:
             nav_df, meta = fetcher.fetch_mf_nav_history(
                 scheme_code, start_date=start_date_str, isin=isin
