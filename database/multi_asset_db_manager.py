@@ -458,7 +458,9 @@ class MultiAssetDBManager(DatabaseManager):
     def get_all_indices(self):
         """Return all active indices."""
         engine = self.get_engine()
-        query = text("SELECT * FROM indices WHERE is_active = TRUE ORDER BY symbol")
+        # Rows added before is_active existed hold NULL there; treat them as active,
+        # otherwise the daily job finds no indices and silently skips them.
+        query = text("SELECT * FROM indices WHERE COALESCE(is_active, TRUE) ORDER BY symbol")
         return pd.read_sql_query(query, engine)
 
     # ==========================================
