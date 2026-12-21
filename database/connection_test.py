@@ -10,11 +10,12 @@ import os
 def test_supabase_connection():
     """Test connection to Supabase"""
     
-    # Method 1: Using environment variable
+    # The connection string (with its password) comes only from the environment.
+    # Never hard-code it here: this repository is public.
     db_url = os.getenv('DATABASE_URL')
-    
-    # Method 2: Direct URL
-    db_url = "postgresql://postgres:REDACTED@db.REDACTED.supabase.co:5432/postgres"
+    if not db_url:
+        print("❌ DATABASE_URL is not set. Add it to your local .env or shell, never to this file.")
+        return False
     
     try:
         db = MultiAssetDBManager(db_url=db_url, db_type='postgresql')
