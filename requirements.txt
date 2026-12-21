@@ -1,15 +1,13 @@
-streamlit==1.31.0
-plotly==5.18.0
+streamlit>=1.40
+plotly>=5.18,<6  # kaleido 0.2.x image export needs plotly 5
 pandas>=2.2.0
-numpy==1.26.3
-requests==2.31.0
+numpy>=1.26
+requests>=2.32.4
 scipy
 bs4
-pathlib
 streamlit_dynamic_filters==0.1.9
 s3fs
 st-files-connection
-datetime
 yfinance
 sqlalchemy>=2.0.36
 psycopg[binary]>=3.1
