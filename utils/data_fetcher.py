@@ -99,6 +99,31 @@ class MultiAssetDataFetcher:
             print(f"Error fetching scheme {scheme_code}: {e}")
             return None
     
+    MF_RETRY_STATUS = {429, 500, 502, 503, 504}
+
+    def _fetch_mf_scheme_with_retry(self, scheme_code, attempts=4, backoff=2.0):
+        """Fetch a scheme from mfapi.in, retrying rate limits and server errors.
+
+        Returns the JSON, or None when mfapi has no such scheme (404 or empty).
+        Raises RuntimeError when every attempt fails, so callers count it as an
+        error instead of silently treating it as "no new data".
+        """
+        url = f"https://api.mfapi.in/mf/{scheme_code}"
+        last_problem = None
+        for attempt in range(attempts):
+            try:
+                response = requests.get(url, timeout=15)
+                if response.status_code == 200:
+                    return response.json()
+                if response.status_code not in self.MF_RETRY_STATUS:
+                    return None
+                last_problem = f"HTTP {response.status_code}"
+            except (requests.RequestException, ValueError) as e:
+                last_problem = str(e)
+            if attempt < attempts - 1:
+                time.sleep(backoff * (2 ** attempt))
+        raise RuntimeError(f"mfapi.in scheme {scheme_code} failed after {attempts} attempts: {last_problem}")
+
     def fetch_mf_nav_history(self, scheme_code, start_date=None, isin=None):
         """Get NAV history for a mutual fund.
 
@@ -106,7 +131,7 @@ class MultiAssetDataFetcher:
             tuple: (DataFrame with price_history columns including isin, meta dict)
                    Returns (None, {}) on failure.
         """
-        data = self.fetch_mf_scheme_details(scheme_code)
+        data = self._fetch_mf_scheme_with_retry(scheme_code)
 
         if not data or 'data' not in data:
             return None, {}
